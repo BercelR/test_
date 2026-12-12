@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Offline HTML + JS Code Editor</title>
+  <style>
+    .editor-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      height: 320px;
+      background: #1e1e1e;
+      border-radius: 8px;
+      overflow: hidden;
+      font-family: Consolas, Monaco, 'Courier New', monospace;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .editor-wrap textarea,
+    .editor-wrap pre {
+      margin: 0;
+      padding: 16px;
+      border: 0;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      font: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+      tab-size: 2;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow: auto;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    .editor-wrap textarea {
+      color: transparent;
+      background: transparent;
+      caret-color: #ffffff;
+      resize: none;
+      outline: none;
+      z-index: 2;
+    }
+
+    .editor-wrap pre {
+      color: #d4d4d4;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* HTML Colors */
+    .tok-comment { color: #6a9955; font-style: italic; }
+    .tok-bracket { color: #808080; }
+    .tok-tag     { color: #569cd6; }
+    .tok-attr    { color: #9cdcfe; }
+    .tok-string  { color: #ce9178; }
+
+    /* JavaScript Colors */
+    .tok-keyword { color: #c586c0; }
+    .tok-func    { color: #dcdcaa; }
+    .tok-number  { color: #b5cea8; }
+  </style>
+</head>
+<body>
+
+  <div class="editor-wrap">
+    <textarea id="codeInput" spellcheck="false"><!DOCTYPE html>
+<div class="card">
+  <h1>Counter: <span id="count">0</span></h1>
+  <button onclick="increment()">Add +1</button>
+</div>
+
+<script>
+  // JavaScript is now highlighted!
+  let total = 0;
+
+  function increment() {
+    total += 1;
+    const label = "Updated: " + total;
+    document.getElementById('count').textContent = total;
+  }
+</script></textarea>
+    <pre aria-hidden="true"><code id="codeOutput"></code></pre>
+  </div>
+
+  <script>
+    const input = document.getElementById('codeInput');
+    const output = document.getElementById('codeOutput');
+
+    function escapeHTML(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightTag(openBracket, tagName, attrs, closeBracket) {
+      const highlightedAttrs = attrs.replace(/([a-zA-Z0-9-]+)(=)(".*?"|'.*?')/g,
+        '<span class="tok-attr">$1</span>$2<span class="tok-string">$3</span>'
+      );
+      return `<span class="tok-bracket">${openBracket}</span>` +
+             `<span class="tok-tag">${tagName}</span>` +
+             `${highlightedAttrs}` +
+             `<span class="tok-bracket">${closeBracket}</span>`;
+    }
+
+    function highlightJS(code) {
+      // Single-pass tokenizer so HTML spans never collide with JS code
+      const jsTokens = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(const|let|var|function|return|if|else|for|while|switch|case|break|new|class|true|false|null|undefined)\b|\b([a-zA-Z_$][\w$]*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g;
+
+      return code.replace(jsTokens, (match, comment, str, keyword, func, num) => {
+        if (comment) return `<span class="tok-comment">${comment}</span>`;
+        if (str)     return `<span class="tok-string">${str}</span>`;
+        if (keyword) return `<span class="tok-keyword">${keyword}</span>`;
+        if (func)    return `<span class="tok-func">${func}</span>`;
+        if (num)     return `<span class="tok-number">${num}</span>`;
+        return match;
+      });
+    }
+
+    function highlightCode(escapedCode) {
+      // Match <script> blocks, HTML comments, or standard HTML tags
+      const htmlTokens = /(&lt;script\b[^&]*?&gt;)([\s\S]*?)(&lt;\/script&gt;)|(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z0-9-]+)([\s\S]*?)(\/?&gt;)/gi;
+
+      return escapedCode.replace(htmlTokens,
+        (match, scriptOpen, jsBody, scriptClose, comment, openBracket, tagName, attrs, closeBracket) => {
+          if (scriptOpen) {
+            return highlightTag('&lt;', 'script', scriptOpen.slice(10, -4), '&gt;') +
+                   highlightJS(jsBody) +
+                   highlightTag('&lt;/', 'script', '', '&gt;');
+          }
+          if (comment) {
+            return `<span class="tok-comment">${comment}</span>`;
+          }
+          return highlightTag(openBracket, tagName, attrs, closeBracket);
+        }
+      );
+    }
+
+    function update() {
+      let text = input.value;
+      if (text.endsWith('\n')) text += ' ';
+      output.innerHTML = highlightCode(escapeHTML(text));
+    }
+
+    input.addEventListener('scroll', () => {
+      output.parentElement.scrollTop = input.scrollTop;
+      output.parentElement.scrollLeft = input.scrollLeft;
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        input.value = input.value.substring(0, start) + '  ' + input.value.substring(end);
+        input.selectionStart = input.selectionEnd = start + 2;
+        update();
+      }
+    });
+
+    input.addEventListener('input', update);
+    update();
+  </script>
+<button onclick="document.getElementById('outputFrame').srcdoc = document.getElementById('codeInput').value;">
+    Execute Code
+</button>
+<iframe id="outputFrame" style="width: 100%; height: 300px; border: 1px solid #ccc;"></iframe>
+</body>
+</html>
