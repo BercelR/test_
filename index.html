@@ -4,6 +4,18 @@
   <meta charset="UTF-8">
   <title>Offline HTML + JS Code Editor</title>
   <style>
+    .toolbar {
+      margin-bottom: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar button {
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
     .editor-wrap {
       position: relative;
       width: 100%;
@@ -75,10 +87,18 @@
 </head>
 <body>
 
+  <!-- Action Buttons -->
+  <div class="toolbar">
+    <button type="button" onclick="download_code()">Download HTML</button>
+    <button type="button" id="copyBtn" onclick="copy_to_clipboard()">Copy to Clipboard</button>
+    <button type="button" onclick="load_from_clipboard()">Load from Clipboard</button>
+  </div>
+
+  <!-- Autocomplete Suggestions -->
   <div id="btnarea"></div>
 
+  <!-- Code Editor -->
   <div class="editor-wrap">
-    <!-- Note: &lt;/script&gt; is escaped so it doesn't close the page early -->
     <textarea id="codeInput" spellcheck="false" oninput="event_input()"><!DOCTYPE html>
 <div class="card">
   <h1>Counter: <span id="count">0</span></h1>
@@ -99,7 +119,7 @@
   </div>
 
   <br>
-  <button onclick="document.getElementById('outputFrame').srcdoc = document.getElementById('codeInput').value;">
+  <button type="button" onclick="document.getElementById('outputFrame').srcdoc = document.getElementById('codeInput').value;">
     Execute Code
   </button>
   <br><br>
@@ -110,7 +130,48 @@
     const output = document.getElementById('codeOutput');
     const btnArea = document.getElementById('btnarea');
 
-    const snippets = ["div", "html", "document.getElementById", "document", "function(){}", "const"];
+    const snippets = ["div", "html", "document.getElementById", "document", "function(){}", "const","<p>","</p>","<input id = '' type = 'text'></input>",".innerText",".innerHtml",".forEach((element) => {}))","iframe","style","<>"];
+
+    // --- New Toolbar Functions ---
+
+    // 1. Download code as an .html file
+    function download_code(filename = "index.html") {
+      const blob = new Blob([input.value], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 2. Copy editor contents to clipboard
+    async function copy_to_clipboard() {
+      const copyBtn = document.getElementById("copyBtn");
+      try {
+        await navigator.clipboard.writeText(input.value);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => copyBtn.textContent = "Copy to Clipboard", 1500);
+      } catch (err) {
+        // Fallback for older browsers or strict local file permissions
+        input.select();
+        document.execCommand("copy");
+      }
+    }
+
+    // 3. Load text from clipboard into the editor
+    async function load_from_clipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        input.value = text;
+        update(); // Refresh syntax highlighting
+        delet_all_nodes(btnArea);
+      } catch (err) {
+        alert("Clipboard permission denied. Please allow clipboard access or paste manually with Ctrl+V.");
+      }
+    }
+
+    // --- Existing Editor & Autocomplete Functions ---
 
     function new_node(node_from, node_to_make_raw_html) {
       node_from.insertAdjacentHTML('beforeend', node_to_make_raw_html);
@@ -188,7 +249,6 @@
       }
     });
 
-    // Updated to treat spaces, newlines, tabs, and < > brackets as word boundaries
     function getWordBoundaries(htmlObject) {
       const text = htmlObject.value;
       const cursorPos = htmlObject.selectionStart;
@@ -226,7 +286,6 @@
       htmlObject.focus();
       htmlObject.setSelectionRange(newCursorPos, newCursorPos);
 
-      // Refresh syntax highlighting and clear suggestions after replacing
       update();
       delet_all_nodes(btnArea);
     }
@@ -235,7 +294,6 @@
       delet_all_nodes(btnArea);
       const currentWord = get_current_word_at_cursor(input);
 
-      // Don't show all buttons when the cursor is on an empty space
       if (!currentWord) return;
 
       snippets.forEach((element) => {
