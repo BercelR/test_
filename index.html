@@ -66,9 +66,9 @@
   </style>
 </head>
 <body>
-
+<div id="btnarea"></div>
   <div class="editor-wrap">
-    <textarea id="codeInput" spellcheck="false"><!DOCTYPE html>
+    <textarea id="codeInput" spellcheck="false" oninput="event_input()"><!DOCTYPE html>
 <div class="card">
   <h1>Counter: <span id="count">0</span></h1>
   <button onclick="increment()">Add +1</button>
@@ -90,6 +90,17 @@
   <script>
     const input = document.getElementById('codeInput');
     const output = document.getElementById('codeOutput');
+  // 1. Add raw HTML inside an existing parent element
+function new_node(node_from, node_to_make_raw_html) {
+  node_from.insertAdjacentHTML('beforeend', node_to_make_raw_html);
+  // Optional: returns the newly added element so you can use it right away
+  return node_from.lastElementChild;
+}
+
+// 2. Delete all child nodes inside an element
+function delet_all_nodes(parent_node) {
+  parent_node.replaceChildren();
+}
 
     function escapeHTML(str) {
       return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -159,6 +170,53 @@
         update();
       }
     });
+// Helper function to find the start and end indexes of the word at the cursor
+function getWordBoundaries(htmlObject) {
+  const text = htmlObject.value;
+  const cursorPos = htmlObject.selectionStart;
+
+  const start = text.lastIndexOf(' ', cursorPos - 1) + 1;
+  let end = text.indexOf(' ', cursorPos);
+  if (end === -1) {
+    end = text.length;
+  }
+
+  return { start, end };
+}
+
+// 1. Get the word at the cursor
+function get_current_word_at_cursor(htmlObject) {
+  const { start, end } = getWordBoundaries(htmlObject);
+  return htmlObject.value.slice(start, end);
+}
+snippets = ["div","html","document.getElementById","document","function(){}","const"]
+// 2. Replace the word at the cursor
+  function is_in_word(word, searchTerm) {
+  // Convert both to lowercase so "Java" matches "javascript"
+  return word.toLowerCase().includes(searchTerm.toLowerCase());
+}
+
+function event_input(){
+snippets.forEach((element, index, array) => {
+  // Code to run for each element
+  if(){
+  new_node(document.getElementById("btnarea"),"<button onclick=\"replace_word_at_cursor(document.getElementById("textarea"),self.innerText) \""+">"+element+"</button>")
+    }
+});
+  
+}
+function replace_word_at_cursor(htmlObject, newWord) {
+  const { start, end } = getWordBoundaries(htmlObject);
+  const text = htmlObject.value;
+
+  // Rebuild the string with the new word in place
+  htmlObject.value = text.slice(0, start) + newWord + text.slice(end);
+
+  // Move the cursor to the end of the newly inserted word
+  const newCursorPos = start + newWord.length;
+  htmlObject.focus();
+  htmlObject.setSelectionRange(newCursorPos, newCursorPos);
+}
 
     input.addEventListener('input', update);
     update();
