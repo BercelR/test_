@@ -52,6 +52,14 @@
       z-index: 1;
     }
 
+    #btnarea {
+      min-height: 32px;
+      margin-bottom: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
     /* HTML Colors */
     .tok-comment { color: #6a9955; font-style: italic; }
     .tok-bracket { color: #808080; }
@@ -66,8 +74,11 @@
   </style>
 </head>
 <body>
-<div id="btnarea"></div>
+
+  <div id="btnarea"></div>
+
   <div class="editor-wrap">
+    <!-- Note: &lt;/script&gt; is escaped so it doesn't close the page early -->
     <textarea id="codeInput" spellcheck="false" oninput="event_input()"><!DOCTYPE html>
 <div class="card">
   <h1>Counter: <span id="count">0</span></h1>
@@ -83,24 +94,32 @@
     const label = "Updated: " + total;
     document.getElementById('count').textContent = total;
   }
-</script></textarea>
+&lt;/script&gt;</textarea>
     <pre aria-hidden="true"><code id="codeOutput"></code></pre>
   </div>
+
+  <br>
+  <button onclick="document.getElementById('outputFrame').srcdoc = document.getElementById('codeInput').value;">
+    Execute Code
+  </button>
+  <br><br>
+  <iframe id="outputFrame" style="width: 100%; height: 300px; border: 1px solid #ccc;"></iframe>
 
   <script>
     const input = document.getElementById('codeInput');
     const output = document.getElementById('codeOutput');
-  // 1. Add raw HTML inside an existing parent element
-function new_node(node_from, node_to_make_raw_html) {
-  node_from.insertAdjacentHTML('beforeend', node_to_make_raw_html);
-  // Optional: returns the newly added element so you can use it right away
-  return node_from.lastElementChild;
-}
+    const btnArea = document.getElementById('btnarea');
 
-// 2. Delete all child nodes inside an element
-function delet_all_nodes(parent_node) {
-  parent_node.replaceChildren();
-}
+    const snippets = ["div", "html", "document.getElementById", "document", "function(){}", "const"];
+
+    function new_node(node_from, node_to_make_raw_html) {
+      node_from.insertAdjacentHTML('beforeend', node_to_make_raw_html);
+      return node_from.lastElementChild;
+    }
+
+    function delet_all_nodes(parent_node) {
+      parent_node.replaceChildren();
+    }
 
     function escapeHTML(str) {
       return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -117,7 +136,6 @@ function delet_all_nodes(parent_node) {
     }
 
     function highlightJS(code) {
-      // Single-pass tokenizer so HTML spans never collide with JS code
       const jsTokens = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(const|let|var|function|return|if|else|for|while|switch|case|break|new|class|true|false|null|undefined)\b|\b([a-zA-Z_$][\w$]*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g;
 
       return code.replace(jsTokens, (match, comment, str, keyword, func, num) => {
@@ -131,7 +149,6 @@ function delet_all_nodes(parent_node) {
     }
 
     function highlightCode(escapedCode) {
-      // Match <script> blocks, HTML comments, or standard HTML tags
       const htmlTokens = /(&lt;script\b[^&]*?&gt;)([\s\S]*?)(&lt;\/script&gt;)|(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z0-9-]+)([\s\S]*?)(\/?&gt;)/gi;
 
       return escapedCode.replace(htmlTokens,
@@ -170,60 +187,69 @@ function delet_all_nodes(parent_node) {
         update();
       }
     });
-// Helper function to find the start and end indexes of the word at the cursor
-function getWordBoundaries(htmlObject) {
-  const text = htmlObject.value;
-  const cursorPos = htmlObject.selectionStart;
 
-  const start = text.lastIndexOf(' ', cursorPos - 1) + 1;
-  let end = text.indexOf(' ', cursorPos);
-  if (end === -1) {
-    end = text.length;
-  }
+    // Updated to treat spaces, newlines, tabs, and < > brackets as word boundaries
+    function getWordBoundaries(htmlObject) {
+      const text = htmlObject.value;
+      const cursorPos = htmlObject.selectionStart;
+      const separators = /[\s<>]/;
 
-  return { start, end };
-}
+      let start = cursorPos;
+      while (start > 0 && !separators.test(text[start - 1])) {
+        start--;
+      }
 
-// 1. Get the word at the cursor
-function get_current_word_at_cursor(htmlObject) {
-  const { start, end } = getWordBoundaries(htmlObject);
-  return htmlObject.value.slice(start, end);
-}
-snippets = ["div","html","document.getElementById","document","function(){}","const"]
-// 2. Replace the word at the cursor
-  function is_in_word(word, searchTerm) {
-  // Convert both to lowercase so "Java" matches "javascript"
-  return word.toLowerCase().includes(searchTerm.toLowerCase());
-}
+      let end = cursorPos;
+      while (end < text.length && !separators.test(text[end])) {
+        end++;
+      }
 
-function event_input(){
-snippets.forEach((element, index, array) => {
-  // Code to run for each element
-  if(){
-  new_node(document.getElementById("btnarea"),"<button onclick=\"replace_word_at_cursor(document.getElementById("textarea"),self.innerText) \""+">"+element+"</button>")
+      return { start, end };
     }
-});
-  
-}
-function replace_word_at_cursor(htmlObject, newWord) {
-  const { start, end } = getWordBoundaries(htmlObject);
-  const text = htmlObject.value;
 
-  // Rebuild the string with the new word in place
-  htmlObject.value = text.slice(0, start) + newWord + text.slice(end);
+    function get_current_word_at_cursor(htmlObject) {
+      const { start, end } = getWordBoundaries(htmlObject);
+      return htmlObject.value.slice(start, end);
+    }
 
-  // Move the cursor to the end of the newly inserted word
-  const newCursorPos = start + newWord.length;
-  htmlObject.focus();
-  htmlObject.setSelectionRange(newCursorPos, newCursorPos);
-}
+    function is_in_word(word, searchTerm) {
+      return word.toLowerCase().includes(searchTerm.toLowerCase());
+    }
+
+    function replace_word_at_cursor(htmlObject, newWord) {
+      const { start, end } = getWordBoundaries(htmlObject);
+      const text = htmlObject.value;
+
+      htmlObject.value = text.slice(0, start) + newWord + text.slice(end);
+
+      const newCursorPos = start + newWord.length;
+      htmlObject.focus();
+      htmlObject.setSelectionRange(newCursorPos, newCursorPos);
+
+      // Refresh syntax highlighting and clear suggestions after replacing
+      update();
+      delet_all_nodes(btnArea);
+    }
+
+    function event_input() {
+      delet_all_nodes(btnArea);
+      const currentWord = get_current_word_at_cursor(input);
+
+      // Don't show all buttons when the cursor is on an empty space
+      if (!currentWord) return;
+
+      snippets.forEach((element) => {
+        if (is_in_word(element, currentWord)) {
+          const btn = new_node(btnArea, `<button type="button">${element}</button>`);
+          btn.addEventListener('click', () => {
+            replace_word_at_cursor(input, element);
+          });
+        }
+      });
+    }
 
     input.addEventListener('input', update);
     update();
   </script>
-<button onclick="document.getElementById('outputFrame').srcdoc = document.getElementById('codeInput').value;">
-    Execute Code
-</button>
-<iframe id="outputFrame" style="width: 100%; height: 300px; border: 1px solid #ccc;"></iframe>
 </body>
 </html>
